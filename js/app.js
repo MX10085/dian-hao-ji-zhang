@@ -367,7 +367,14 @@
       return;
     }
     const batteryEl = $('#battery-breakdown');
-    const batteryRows = ['电池 A', '电池 B'].map(function (name) {
+    const batteryNames = [];
+    currentVehicle().records.forEach(function (r) {
+      if (r.kind !== 'expense' && /^电池 [A-Z]$/.test(r.battery || '') && batteryNames.indexOf(r.battery) < 0) {
+        batteryNames.push(r.battery);
+      }
+    });
+    batteryNames.sort();
+    const batteryRows = batteryNames.map(function (name) {
       const rows = currentVehicle().records.filter(function (r) { return r.kind !== 'expense' && r.battery === name; });
       const stat = TrackerCalc.batteryHealth(rows, currentVehicle().settings);
       return { name: name, count: rows.length, stat: stat };
