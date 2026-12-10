@@ -2,27 +2,32 @@
   {
     "id": "el-tab",
     "type": "tab",
-    "label": "电耗记账 · 自动记录",
+    "label": "5. 家电设备二",
     "disabled": false,
-    "info": "AE6 两电池交替充电自动记录：\n1. 电量跳变≥90% → 换电：回填上条记录实际充后电量、存挂起数据、发通知\n2. 插座>8W 开始会话（读累计电量起始值），<8W 持续2分钟结束\n3. 结束读数差值算度数（回退功率积分）\n4. <0.5kWh 视为插座他用，忽略且保留挂起数据\n5. 正常结束生成记录 + 通知\n6. GET /api/records、/api/status（含电量/里程）、POST /api/backup、GET /api/backups、GET /api/backup?file=...",
+    "info": "AE6 两电池交替充电自动记录：\n1. 电量跳变≥90% → 换电：回填上条记录实际充后电量、存挂起数据、发通知\n2. 插座>8W 开始会话（读累计电量起始值），<8W 持续2分钟结束\n3. 结束读数差值算度数（回退功率积分）\n4. <0.5kWh 视为插座他用，忽略且保留挂起数据\n5. 正常结束生成记录 + 通知\n6. GET /api/records、/api/status（含电量/里程）、POST /api/backup",
     "env": []
   },
   {
     "id": "el-c1",
     "type": "comment",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "① 换电检测：电量跳变 ≥90%",
     "info": "sensor.zeeho_ae6_dian_liang 从 <90% 跳到 ≥90%，判定新电池装车，把跳变前电量与当前总里程存入挂起文件",
-    "z": "el-tab",
+    "x": 160,
+    "y": 320,
     "wires": []
   },
   {
     "id": "el-evt-soc",
-    "type": "server-state-changed",
+    "type": "trigger-state",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "AE6 电量变化",
     "server": "99c664b867ad2e30",
-    "version": 6,
-    "outputs": 1,
+    "version": 5,
+    "inputs": 0,
+    "outputs": 2,
     "exposeAsEntityConfig": "",
     "entities": {
       "entity": [
@@ -31,55 +36,39 @@
       "substring": [],
       "regex": []
     },
-    "outputInitially": true,
+    "debugEnabled": false,
+    "constraints": [],
+    "customOutputs": [],
+    "outputInitially": false,
     "stateType": "str",
-    "ifState": "",
-    "ifStateType": "str",
-    "ifStateOperator": "is",
-    "outputOnlyOnStateChange": true,
-    "for": "0",
-    "forType": "num",
-    "forUnits": "minutes",
-    "ignorePrevStateNull": false,
-    "ignorePrevStateUnknown": false,
-    "ignorePrevStateUnavailable": false,
-    "ignoreCurrentStateUnknown": false,
-    "ignoreCurrentStateUnavailable": false,
-    "outputProperties": [
+    "enableInput": false,
+    "exposeToHomeAssistant": false,
+    "haConfig": [
       {
-        "property": "payload",
-        "propertyType": "msg",
-        "value": "",
-        "valueType": "entityState"
+        "property": "name",
+        "value": ""
       },
       {
-        "property": "data",
-        "propertyType": "msg",
-        "value": "",
-        "valueType": "eventData"
-      },
-      {
-        "property": "topic",
-        "propertyType": "msg",
-        "value": "",
-        "valueType": "triggerId"
+        "property": "icon",
+        "value": ""
       }
     ],
-    "x": 160,
-    "y": 180,
+    "x": 550,
+    "y": 400,
     "wires": [
       [
         "el-fn-jump"
-      ]
+      ],
+      []
     ]
   },
   {
     "id": "el-fn-jump",
     "type": "function",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "换电判定",
-    "func": "const newS=Number(msg.payload),prevSoc=flow.get('prevSoc','file'),oldS=msg.data&&msg.data.old_state?Number(msg.data.old_state.state):(prevSoc!=null?Number(prevSoc):NaN);if(!isNaN(newS)){flow.set('prevSoc',newS,'file');flow.set('curSoc',newS,'file');node.status({text:'电量 '+newS+'%',fill:'green'});}if(isNaN(oldS)||isNaN(newS))return null;if(newS>=90&&oldS<90){flow.set('swapSocBefore',oldS,'file');node.status({text:'换电 '+oldS+'→'+newS+'%',fill:'blue'});try{const fsx=global.get('fs'),dir='/data/electric-log',file=dir+'/records.jsonl',nl=String.fromCharCode(10),lines=fsx.readFileSync(file,'utf8').split(nl).filter(Boolean);if(lines.length){const last=JSON.parse(lines[lines.length-1]),lastDate=Date.parse((last.date||'')+'T00:00:00');if(lastDate&&Date.now()-lastDate<3*86400000&&last.socEnd===100&&last.source==='node-red'){last.socEnd=newS;last.full=newS>=90;last.note=(last.note?last.note+'；':'')+'回填实际充后电量'+newS+'%';lines[lines.length-1]=JSON.stringify(last);const tmp=file+'.tmp';fsx.writeFileSync(tmp,lines.join(nl)+nl,{mode:0o600});fsx.renameSync(tmp,file);}}}catch(e){node.warn('回填充后电量失败：'+e.message);}return[msg,{payload:{soc:oldS}}];}return null;",
+    "func": "const newS = Number(msg.payload),\n    prevSoc = flow.get('prevSoc', 'file'),\n    oldS =\n        msg.data && msg.data.old_state\n            ? Number(msg.data.old_state.state)\n            : prevSoc != null\n              ? Number(prevSoc)\n              : NaN;\nif (!isNaN(newS)) {\n    flow.set('prevSoc', newS, 'file');\n    flow.set('curSoc', newS, 'file');\n    node.status({ text: '电量 ' + newS + '%', fill: 'green' });\n}\nif (isNaN(oldS) || isNaN(newS)) return null;\nif (newS >= 90 && oldS < 90) {\n    let delayedRecordedSwap = false;\n    try {\n        const fsx = global.get('fs'),\n            file = '/data/electric-log/records.jsonl',\n            nl = String.fromCharCode(10),\n            rows = fsx.readFileSync(file, 'utf8').split(nl).filter(Boolean);\n        if (rows.length) {\n            const last = JSON.parse(rows[rows.length - 1]),\n                lastAt = Date.parse((last.date || '') + 'T' + (last.time || '00:00') + ':00'),\n                lastMileage = Number(last.mileage),\n                currentMileage = Number(flow.get('curMile', 'file')),\n                sameStart =\n                    Number.isFinite(Number(last.socStart)) &&\n                    Math.abs(Number(last.socStart) - oldS) < 0.5,\n                mileageStillClose =\n                    Number.isFinite(lastMileage) &&\n                    Number.isFinite(currentMileage) &&\n                    Math.abs(currentMileage - lastMileage) <= 3,\n                recent = lastAt && Date.now() - lastAt >= 0 && Date.now() - lastAt < 12 * 3600000;\n            delayedRecordedSwap =\n                (recent || mileageStillClose) &&\n                sameStart &&\n                /^电池 [A-Z]$/.test(last.battery) &&\n                last.source === 'node-red';\n        }\n    } catch (e) {}\n    if (delayedRecordedSwap) {\n        node.status({\n            text: '充电已记录，忽略延迟换电状态 ' + oldS + '→' + newS + '%',\n            fill: 'grey',\n        });\n        return null;\n    }\n    flow.set('swapSocBefore', oldS, 'file');\n    node.status({ text: '换电 ' + oldS + '→' + newS + '%', fill: 'blue' });\n    try {\n        const fsx = global.get('fs'),\n            dir = '/data/electric-log',\n            file = dir + '/records.jsonl',\n            nl = String.fromCharCode(10),\n            lines = fsx.readFileSync(file, 'utf8').split(nl).filter(Boolean);\n        if (lines.length) {\n            const last = JSON.parse(lines[lines.length - 1]),\n                lastDate = Date.parse((last.date || '') + 'T00:00:00');\n            if (\n                lastDate &&\n                Date.now() - lastDate < 3 * 86400000 &&\n                last.socEnd === 100 &&\n                last.source === 'node-red'\n            ) {\n                last.socEnd = newS;\n                last.full = newS >= 90;\n                last.note = (last.note ? last.note + '；' : '') + '回填实际充后电量' + newS + '%';\n                lines[lines.length - 1] = JSON.stringify(last);\n                const tmp = file + '.tmp';\n                fsx.writeFileSync(tmp, lines.join(nl) + nl, { mode: 0o600 });\n                fsx.renameSync(tmp, file);\n            }\n        }\n    } catch (e) {\n        node.warn('回填充后电量失败：' + e.message);\n    }\n    return [msg, { payload: { soc: oldS } }];\n}\nreturn null;",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
@@ -101,6 +90,7 @@
     "id": "el-get-mile",
     "type": "api-current-state",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "读总里程",
     "server": "99c664b867ad2e30",
     "version": 3,
@@ -134,8 +124,8 @@
     "for": 0,
     "forType": "num",
     "forUnits": "minutes",
-    "x": 530,
-    "y": 180,
+    "x": 960,
+    "y": 400,
     "wires": [
       [
         "el-fn-save-pending"
@@ -146,9 +136,9 @@
     "id": "el-fn-save-pending",
     "type": "function",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "保存挂起数据",
-    "func": "const fs=global.get('fs'),dir='/data/electric-log';try{fs.mkdirSync(dir,{recursive:true});}catch(e){}const battery=flow.get('nextChargeBattery','file')||'电池 A';flow.set('nextChargeBattery',battery==='电池 A'?'电池 B':'电池 A','file');const p={time:new Date().toISOString(),created:Date.now(),soc_before:flow.get('swapSocBefore','file'),mileage:Number(msg.payload)||null,battery:battery},file=dir+'/pending_swap.json',tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(p,null,2),{mode:0o600});fs.renameSync(tmp,file);flow.set('curMile',p.mileage,'file');node.status({text:'挂起: '+battery+' 前'+p.soc_before+'% 里程'+p.mileage,fill:'blue'});msg.payload=p;return msg;",
+    "func": "const fs = global.get('fs'),\n    dir = '/data/electric-log';\ntry {\n    fs.mkdirSync(dir, { recursive: true });\n} catch (e) {}\n// 在用电池轮换表：优先读 /data/electric-log/battery_rotation.json（如 [\"电池 A\",\"电池 C\"]）\nlet rotation = null;\ntry {\n    const cfg = JSON.parse(fs.readFileSync(dir + '/battery_rotation.json', 'utf8'));\n    if (Array.isArray(cfg) && cfg.length) rotation = cfg;\n} catch (e) {}\nif (!Array.isArray(rotation) || !rotation.length) rotation = flow.get('batteryRotation', 'file');\nif (!Array.isArray(rotation) || !rotation.length) rotation = ['电池 A', '电池 B'];\nconst validBatteryName = (x) => typeof x === 'string' && /^电池 [A-Z]$/.test(x);\nconst nextInRotation = (name) => {\n    const i = rotation.indexOf(name);\n    return i >= 0 ? rotation[(i + 1) % rotation.length] : rotation[0];\n};\nlet battery = null;\ntry {\n    const historyFile = dir + '/records.jsonl',\n        nl = String.fromCharCode(10),\n        rows = fs.readFileSync(historyFile, 'utf8').split(nl).filter(Boolean);\n    for (let i = rows.length - 1; i >= 0; i--) {\n        const last = JSON.parse(rows[i]);\n        if (validBatteryName(last.battery)) {\n            battery = nextInRotation(last.battery);\n            break;\n        }\n    }\n} catch (e) {}\nif (!battery) battery = rotation[0];\nflow.set('nextChargeBattery', battery, 'file');\nconst p = {\n        time: new Date().toISOString(),\n        created: Date.now(),\n        soc_before: flow.get('swapSocBefore', 'file'),\n        mileage: Number(msg.payload) || null,\n        battery: battery,\n    },\n    file = dir + '/pending_swap.json',\n    tmp = file + '.tmp';\nfs.writeFileSync(tmp, JSON.stringify(p, null, 2), { mode: 0o600 });\nfs.renameSync(tmp, file);\nflow.set('curMile', p.mileage, 'file');\nnode.status({\n    text: '挂起: ' + battery + ' 前' + p.soc_before + '% 里程' + p.mileage,\n    fill: 'blue',\n});\nmsg.payload = p;\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -167,6 +157,7 @@
     "id": "el-dbg-pending",
     "type": "debug",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "挂起数据",
     "active": true,
     "tosidebar": true,
@@ -176,26 +167,31 @@
     "targetType": "msg",
     "statusVal": "",
     "statusType": "auto",
-    "x": 880,
-    "y": 180,
+    "x": 1320,
+    "y": 400,
     "wires": []
   },
   {
     "id": "el-c2",
     "type": "comment",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "② 插座充电会话：功率积分",
     "info": "sensor.0x00158d000926d0fa_power >8W 开始，<8W 持续 2 分钟确认结束，积分得到墙端度数（会话状态写入文件防重启丢失）。功率单位默认 W，若实体是 kW 请把 WATT_SCALE 改为 1000",
+    "x": 440,
+    "y": 320,
     "wires": []
   },
   {
     "id": "el-evt-pwr",
-    "type": "server-state-changed",
+    "type": "trigger-state",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "插座功率变化",
     "server": "99c664b867ad2e30",
-    "version": 6,
-    "outputs": 1,
+    "version": 5,
+    "inputs": 0,
+    "outputs": 2,
     "exposeAsEntityConfig": "",
     "entities": {
       "entity": [
@@ -204,55 +200,39 @@
       "substring": [],
       "regex": []
     },
+    "debugEnabled": false,
+    "constraints": [],
+    "customOutputs": [],
     "outputInitially": false,
     "stateType": "str",
-    "ifState": "",
-    "ifStateType": "str",
-    "ifStateOperator": "is",
-    "outputOnlyOnStateChange": true,
-    "for": "0",
-    "forType": "num",
-    "forUnits": "minutes",
-    "ignorePrevStateNull": false,
-    "ignorePrevStateUnknown": false,
-    "ignorePrevStateUnavailable": false,
-    "ignoreCurrentStateUnknown": false,
-    "ignoreCurrentStateUnavailable": false,
-    "outputProperties": [
+    "enableInput": false,
+    "exposeToHomeAssistant": false,
+    "haConfig": [
       {
-        "property": "payload",
-        "propertyType": "msg",
-        "value": "",
-        "valueType": "entityState"
+        "property": "name",
+        "value": ""
       },
       {
-        "property": "data",
-        "propertyType": "msg",
-        "value": "",
-        "valueType": "eventData"
-      },
-      {
-        "property": "topic",
-        "propertyType": "msg",
-        "value": "",
-        "valueType": "triggerId"
+        "property": "icon",
+        "value": ""
       }
     ],
-    "x": 160,
-    "y": 360,
+    "x": 110,
+    "y": 640,
     "wires": [
       [
         "el-fn-session"
-      ]
+      ],
+      []
     ]
   },
   {
     "id": "el-fn-session",
     "type": "function",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "充电会话管理",
-    "func": "const fs=global.get('fs'),dir='/data/electric-log',file=dir+'/charging_session.json',watts=Number(msg.payload),now=Date.now();if(!Number.isFinite(watts))return null;\nlet s=null;try{s=JSON.parse(fs.readFileSync(file,'utf8'))}catch(e){}\nfunction save(force){if(!s)return;if(!force&&now-Number(s.persisted||0)<30000)return;s.persisted=now;const t=file+'.tmp';fs.writeFileSync(t,JSON.stringify(s),{mode:0o600});fs.renameSync(t,file);}\nif(watts>8){if(!s||!s.active){s={started:now,last_ts:now,kwh:0,energy_start:null,soc_start_fallback:flow.get('curSoc','file')!=null?Number(flow.get('curSoc','file')):null,mileage_fallback:flow.get('curMile','file')!=null?Number(flow.get('curMile','file')):null,active:true};save(true);return[msg,null];}const dt=(now-s.last_ts)/3600000;if(dt>0&&dt<24)s.kwh+=watts/1000*dt;s.last_ts=now;delete s.candidateSince;delete s.ending;save(false);node.status({text:'充电中 '+s.kwh.toFixed(3)+' kWh',fill:'green'});return null;}\nif(s&&s.active){const dt=(now-s.last_ts)/3600000;if(dt>0&&dt<24)s.kwh+=Math.max(0,watts)/1000*dt;s.last_ts=now;if(s.ending){save(false);return null;}if(!s.candidateSince){s.candidateSince=now;save(true);node.status({text:'低功率，正在确认结束',fill:'yellow'});return[null,msg];}save(false);}return null;",
+    "func": "const fs = global.get('fs'),\n    dir = '/data/electric-log',\n    file = dir + '/charging_session.json',\n    watts = Number(msg.payload),\n    now = Date.now();\nif (!Number.isFinite(watts)) return null;\nlet s = null;\ntry {\n    s = JSON.parse(fs.readFileSync(file, 'utf8'));\n} catch (e) {}\nfunction save(force) {\n    if (!s) return;\n    if (!force && now - Number(s.persisted || 0) < 30000) return;\n    s.persisted = now;\n    const t = file + '.tmp';\n    fs.writeFileSync(t, JSON.stringify(s), { mode: 0o600 });\n    fs.renameSync(t, file);\n}\nif (watts > 8) {\n    if (!s || !s.active) {\n        s = {\n            started: now,\n            last_ts: now,\n            kwh: 0,\n            energy_start: null,\n            soc_start_fallback:\n                flow.get('curSoc', 'file') != null ? Number(flow.get('curSoc', 'file')) : null,\n            mileage_fallback:\n                flow.get('curMile', 'file') != null ? Number(flow.get('curMile', 'file')) : null,\n            active: true,\n        };\n        save(true);\n        return [msg, null];\n    }\n    const dt = (now - s.last_ts) / 3600000;\n    if (dt > 0 && dt < 24) s.kwh += (watts / 1000) * dt;\n    s.last_ts = now;\n    delete s.candidateSince;\n    delete s.ending;\n    save(false);\n    node.status({ text: '充电中 ' + s.kwh.toFixed(3) + ' kWh', fill: 'green' });\n    return null;\n}\nif (s && s.active) {\n    const dt = (now - s.last_ts) / 3600000;\n    if (dt > 0 && dt < 24) s.kwh += (Math.max(0, watts) / 1000) * dt;\n    s.last_ts = now;\n    if (s.ending) {\n        save(false);\n        return null;\n    }\n    if (!s.candidateSince) {\n        s.candidateSince = now;\n        save(true);\n        node.status({ text: '低功率，正在确认结束', fill: 'yellow' });\n        return [null, msg];\n    }\n    save(false);\n}\nreturn null;",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
@@ -275,7 +255,8 @@
     "id": "el-delay",
     "type": "delay",
     "z": "el-tab",
-    "name": "等待 2 分钟确认结束",
+    "g": "4d0a792b01d86f1e",
+    "name": "2 分钟确认结束",
     "pauseType": "delay",
     "timeout": "2",
     "timeoutUnits": "minutes",
@@ -288,8 +269,8 @@
     "drop": false,
     "allowrate": false,
     "outputs": 1,
-    "x": 530,
-    "y": 360,
+    "x": 560,
+    "y": 680,
     "wires": [
       [
         "el-get-pwr"
@@ -300,6 +281,7 @@
     "id": "el-get-pwr",
     "type": "api-current-state",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "确认当前功率",
     "server": "99c664b867ad2e30",
     "version": 3,
@@ -333,8 +315,8 @@
     "for": 0,
     "forType": "num",
     "forUnits": "minutes",
-    "x": 710,
-    "y": 360,
+    "x": 840,
+    "y": 680,
     "wires": [
       [
         "el-fn-confirm-end"
@@ -345,9 +327,9 @@
     "id": "el-fn-confirm-end",
     "type": "function",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "确认结束",
-    "func": "const fs=global.get('fs'),file='/data/electric-log/charging_session.json',watts=Number(msg.payload);let s=null;try{s=JSON.parse(fs.readFileSync(file,'utf8'));}catch(e){}if(!s||!s.active)return null;function save(){const t=file+'.tmp';fs.writeFileSync(t,JSON.stringify(s),{mode:0o600});fs.renameSync(t,file);}if(Number.isFinite(watts)&&watts>8){delete s.candidateSince;delete s.ending;save();node.status({text:'继续充电',fill:'green'});return null;}s.ending=true;s.end_requested=Date.now();save();node.status({text:'正在读取结束电量',fill:'yellow'});msg.charge=s;return msg;",
+    "func": "const fs = global.get('fs'),\n    file = '/data/electric-log/charging_session.json',\n    watts = Number(msg.payload);\nlet s = null;\ntry {\n    s = JSON.parse(fs.readFileSync(file, 'utf8'));\n} catch (e) {}\nif (!s || !s.active) return null;\nfunction save() {\n    const t = file + '.tmp';\n    fs.writeFileSync(t, JSON.stringify(s), { mode: 0o600 });\n    fs.renameSync(t, file);\n}\nif (Number.isFinite(watts) && watts > 8) {\n    delete s.candidateSince;\n    delete s.ending;\n    save();\n    node.status({ text: '继续充电', fill: 'green' });\n    return null;\n}\ns.ending = true;\ns.end_requested = Date.now();\nsave();\nnode.status({ text: '正在读取结束电量', fill: 'yellow' });\nmsg.charge = s;\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -366,9 +348,9 @@
     "id": "el-fn-finalize",
     "type": "function",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "生成充电记录",
-    "func": "const fs=global.get('fs'),dir='/data/electric-log',PRICE=0.65586875,LOW_KWH=0.5,ENERGY_SCALE=1,nl=String.fromCharCode(10);let s=null;try{s=JSON.parse(fs.readFileSync(dir+'/charging_session.json','utf8'));}catch(e){}const sess=msg.charge||s||{},sessionId=Number(sess.started||(s&&s.started)||Date.now()),recordId='nr-'+sessionId;let kwh=null;if(s&&s.energy_start!=null){const endVal=Number(msg.payload)*ENERGY_SCALE;if(!isNaN(endVal)&&endVal>=s.energy_start)kwh=endVal-s.energy_start;}if(kwh==null&&sess.kwh!=null)kwh=sess.kwh;if(kwh==null)kwh=0;kwh=Math.round(kwh*1000)/1000;if(kwh<LOW_KWH){try{fs.unlinkSync(dir+'/charging_session.json');}catch(e){}node.status({text:'忽略: '+kwh+' kWh < 0.5，疑似插座他用',fill:'yellow'});return[null,{payload:{type:'ignore',kwh:kwh}}];}let pending=null;try{pending=JSON.parse(fs.readFileSync(dir+'/pending_swap.json','utf8'));}catch(e){}if(pending){const pts=Number(pending.created||pending.timestamp||pending.ts||Date.parse(pending.time||''));if(!pts||Date.now()-pts>48*3600000)pending=null;}const fallbackSocStart=sess.soc_start_fallback!=null?Number(sess.soc_start_fallback):null,now=new Date(),pad=n=>String(n).padStart(2,'0'),rec={id:recordId,date:now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate()),time:pad(now.getHours())+':'+pad(now.getMinutes()),mileage:pending&&pending.mileage!=null?pending.mileage:(sess.mileage_fallback!=null?sess.mileage_fallback:null),socStart:pending?pending.soc_before:fallbackSocStart,socEnd:100,energyKwh:kwh,cost:Math.round(kwh*PRICE*100)/100,price:PRICE,full:true,type:'家充',battery:pending&&pending.battery?pending.battery:'未知',note:(pending||fallbackSocStart!=null)?'':'未检测到换电',source:'node-red'};try{fs.mkdirSync(dir,{recursive:true});}catch(e){}const recordsFile=dir+'/records.jsonl';let lines=[];try{lines=fs.readFileSync(recordsFile,'utf8').split(nl).filter(Boolean);}catch(e){}const exists=lines.some(line=>{try{return JSON.parse(line).id===recordId;}catch(e){return false;}});if(exists){try{fs.unlinkSync(dir+'/pending_swap.json');}catch(e){}try{fs.unlinkSync(dir+'/charging_session.json');}catch(e){}node.status({text:'记录已存在，已跳过重复写入',fill:'yellow'});return null;}lines.push(JSON.stringify(rec));const tmp=recordsFile+'.tmp';fs.writeFileSync(tmp,lines.join(nl)+nl,{mode:0o600});fs.renameSync(tmp,recordsFile);try{fs.unlinkSync(dir+'/pending_swap.json');}catch(e){}try{fs.unlinkSync(dir+'/charging_session.json');}catch(e){}node.status({text:'已记录 '+rec.battery+' '+rec.energyKwh+' kWh，日期 '+rec.date,fill:'green'});msg.payload=rec;return msg;",
+    "func": "const fs = global.get('fs'),\n    dir = '/data/electric-log',\n    PRICE = 0.65586875,\n    LOW_KWH = 0.5,\n    ENERGY_SCALE = 1,\n    nl = String.fromCharCode(10);\nlet s = null;\ntry {\n    s = JSON.parse(fs.readFileSync(dir + '/charging_session.json', 'utf8'));\n} catch (e) {}\nconst sess = msg.charge || s || {},\n    sessionId = Number(sess.started || (s && s.started) || Date.now()),\n    recordId = 'nr-' + sessionId;\nlet kwh = null;\nif (s && s.energy_start != null) {\n    const endVal = Number(msg.payload) * ENERGY_SCALE;\n    if (!isNaN(endVal) && endVal >= s.energy_start) kwh = endVal - s.energy_start;\n}\nif (kwh == null && sess.kwh != null) kwh = sess.kwh;\nif (kwh == null) kwh = 0;\nkwh = Math.round(kwh * 1000) / 1000;\nif (kwh < LOW_KWH) {\n    try {\n        fs.unlinkSync(dir + '/charging_session.json');\n    } catch (e) {}\n    node.status({ text: '忽略: ' + kwh + ' kWh < 0.5，疑似插座他用', fill: 'yellow' });\n    return [null, { payload: { type: 'ignore', kwh: kwh } }];\n}\nlet pending = null;\ntry {\n    pending = JSON.parse(fs.readFileSync(dir + '/pending_swap.json', 'utf8'));\n} catch (e) {}\nif (pending) {\n    const pts = Number(\n        pending.created || pending.timestamp || pending.ts || Date.parse(pending.time || '')\n    );\n    if (!pts || Date.now() - pts > 48 * 3600000) pending = null;\n}\n// 在用电池轮换表（battery_rotation.json / flow 变量），从最近一条记录推算下一块\nlet rotation = null;\ntry {\n    const cfg = JSON.parse(fs.readFileSync(dir + '/battery_rotation.json', 'utf8'));\n    if (Array.isArray(cfg) && cfg.length) rotation = cfg;\n} catch (e) {}\nif (!Array.isArray(rotation) || !rotation.length) rotation = flow.get('batteryRotation', 'file');\nif (!Array.isArray(rotation) || !rotation.length) rotation = ['电池 A', '电池 B'];\nconst validBatteryName = (x) => typeof x === 'string' && /^电池 [A-Z]$/.test(x);\nconst nextInRotation = (name) => {\n    const i = rotation.indexOf(name);\n    return i >= 0 ? rotation[(i + 1) % rotation.length] : rotation[0];\n};\nlet alternatingBattery = null;\ntry {\n    const historyFile = dir + '/records.jsonl',\n        historyLines = fs.readFileSync(historyFile, 'utf8').split(nl).filter(Boolean);\n    for (let i = historyLines.length - 1; i >= 0; i--) {\n        const last = JSON.parse(historyLines[i]);\n        if (validBatteryName(last.battery)) {\n            alternatingBattery = nextInRotation(last.battery);\n            break;\n        }\n    }\n} catch (e) {}\nconst storedNext = flow.get('nextChargeBattery', 'file'),\n    battery =\n        pending && validBatteryName(pending.battery)\n            ? pending.battery\n            : alternatingBattery ||\n              (validBatteryName(storedNext) ? storedNext : null) ||\n              '未知',\n    fallbackSocStart = sess.soc_start_fallback != null ? Number(sess.soc_start_fallback) : null,\n    now = new Date(),\n    pad = (n) => String(n).padStart(2, '0'),\n    rec = {\n        id: recordId,\n        date: now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()),\n        time: pad(now.getHours()) + ':' + pad(now.getMinutes()),\n        mileage:\n            pending && pending.mileage != null\n                ? pending.mileage\n                : sess.mileage_fallback != null\n                  ? sess.mileage_fallback\n                  : null,\n        socStart: pending ? pending.soc_before : fallbackSocStart,\n        socEnd: 100,\n        energyKwh: kwh,\n        cost: Math.round(kwh * PRICE * 100) / 100,\n        price: PRICE,\n        full: true,\n        type: '家充',\n        battery: battery,\n        note: pending\n            ? ''\n            : battery !== '未知'\n              ? '未检测到换电，按电池轮换表识别'\n              : '未检测到换电',\n        source: 'node-red',\n    };\ntry {\n    fs.mkdirSync(dir, { recursive: true });\n} catch (e) {}\nconst recordsFile = dir + '/records.jsonl';\nlet lines = [];\ntry {\n    lines = fs.readFileSync(recordsFile, 'utf8').split(nl).filter(Boolean);\n} catch (e) {}\nconst exists = lines.some((line) => {\n    try {\n        return JSON.parse(line).id === recordId;\n    } catch (e) {\n        return false;\n    }\n});\nif (exists) {\n    try {\n        fs.unlinkSync(dir + '/pending_swap.json');\n    } catch (e) {}\n    try {\n        fs.unlinkSync(dir + '/charging_session.json');\n    } catch (e) {}\n    node.status({ text: '记录已存在，已跳过重复写入', fill: 'yellow' });\n    return null;\n}\nlines.push(JSON.stringify(rec));\nconst tmp = recordsFile + '.tmp';\nfs.writeFileSync(tmp, lines.join(nl) + nl, { mode: 0o600 });\nfs.renameSync(tmp, recordsFile);\nif (validBatteryName(rec.battery)) {\n    flow.set('nextChargeBattery', nextInRotation(rec.battery), 'file');\n}\ntry {\n    fs.unlinkSync(dir + '/pending_swap.json');\n} catch (e) {}\ntry {\n    fs.unlinkSync(dir + '/charging_session.json');\n} catch (e) {}\nnode.status({\n    text: '已记录 ' + rec.battery + ' ' + rec.energyKwh + ' kWh，日期 ' + rec.date,\n    fill: 'green',\n});\nmsg.payload = rec;\nreturn msg;",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
@@ -390,6 +372,7 @@
     "id": "el-dbg-final",
     "type": "debug",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "新记录",
     "active": true,
     "tosidebar": true,
@@ -399,29 +382,33 @@
     "targetType": "msg",
     "statusVal": "",
     "statusType": "auto",
-    "x": 1220,
-    "y": 360,
+    "x": 1350,
+    "y": 740,
     "wires": []
   },
   {
     "id": "el-c3",
     "type": "comment",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "③ HTTP 接口（供 app 同步，已加 CORS）",
     "info": "GET /api/records → JSON 数组；GET /api/status → 挂起/会话/最近记录",
+    "x": 760,
+    "y": 320,
     "wires": []
   },
   {
     "id": "el-http-rec",
     "type": "http in",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "GET /api/records",
     "url": "/api/records",
     "method": "get",
     "upload": false,
     "swaggerDoc": "",
-    "x": 200,
-    "y": 540,
+    "x": 120,
+    "y": 780,
     "wires": [
       [
         "el-fn-read-rec"
@@ -432,17 +419,17 @@
     "id": "el-fn-read-rec",
     "type": "function",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "读取全部记录",
-    "func": "const secretFs = global.get('fs');\nlet TOKEN = '';\ntry { TOKEN = JSON.parse(secretFs.readFileSync('/data/secure/node_red_secrets.json','utf8')).chargingApiToken || ''; } catch (e) {}\nconst auth = String((msg.req && msg.req.headers && msg.req.headers.authorization) || '');\nconst supplied = auth.startsWith('Bearer ') ? auth.slice(7) : String((msg.req && msg.req.query && msg.req.query.token) || '');\nconst crypto = global.get('crypto');\nconst valid = TOKEN && supplied && crypto && Buffer.byteLength(TOKEN) === Buffer.byteLength(supplied) && crypto.timingSafeEqual(Buffer.from(TOKEN), Buffer.from(supplied));\nif (!valid) { msg.statusCode=403; msg.payload={error:'forbidden'}; msg.headers = { 'Access-Control-Allow-Origin': '*','Content-Type':'application/json','Cache-Control':'no-store'}; return msg; }\nconst fs = global.get('fs');\nconst file = '/data/electric-log/records.jsonl';\nlet arr = [];\ntry {\n  const lines = fs.readFileSync(file, 'utf8').split('\\n').filter(Boolean);\n  arr = lines.map(function (l) { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean);\n} catch (e) {}\nmsg.payload = arr;\nmsg.headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };\nreturn msg;",
+    "func": "const secretFs = global.get('fs');\nlet TOKEN = '';\ntry {\n    TOKEN =\n        JSON.parse(secretFs.readFileSync('/data/secure/node_red_secrets.json', 'utf8'))\n            .chargingApiToken || '';\n} catch (e) {}\nconst auth = String((msg.req && msg.req.headers && msg.req.headers.authorization) || '');\nconst supplied = auth.startsWith('Bearer ')\n    ? auth.slice(7)\n    : String((msg.req && msg.req.query && msg.req.query.token) || '');\nconst crypto = global.get('crypto');\nconst valid =\n    TOKEN &&\n    supplied &&\n    crypto &&\n    Buffer.byteLength(TOKEN) === Buffer.byteLength(supplied) &&\n    crypto.timingSafeEqual(Buffer.from(TOKEN), Buffer.from(supplied));\nif (!valid) {\n    msg.statusCode = 403;\n    msg.payload = { error: 'forbidden' };\n    msg.headers = {\n        'Access-Control-Allow-Origin': 'https://mx10085.github.io',\n        'Content-Type': 'application/json',\n        'Cache-Control': 'no-store',\n    };\n    return msg;\n}\nconst fs = global.get('fs');\nconst file = '/data/electric-log/records.jsonl';\nlet arr = [];\ntry {\n    const lines = fs.readFileSync(file, 'utf8').split('\\n').filter(Boolean);\n    arr = lines\n        .map(function (l) {\n            try {\n                return JSON.parse(l);\n            } catch (e) {\n                return null;\n            }\n        })\n        .filter(Boolean);\n} catch (e) {}\nmsg.payload = arr;\nmsg.headers = {\n    'Access-Control-Allow-Origin': 'https://mx10085.github.io',\n    'Content-Type': 'application/json',\n    'Cache-Control': 'no-store',\n};\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 340,
-    "y": 760,
+    "x": 400,
+    "y": 780,
     "wires": [
       [
         "el-http-resp-rec"
@@ -453,24 +440,26 @@
     "id": "el-http-resp-rec",
     "type": "http response",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "返回记录",
     "statusCode": "",
     "headers": {},
-    "x": 580,
-    "y": 540,
+    "x": 600,
+    "y": 780,
     "wires": []
   },
   {
     "id": "el-http-status",
     "type": "http in",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "GET /api/status",
     "url": "/api/status",
     "method": "get",
     "upload": false,
     "swaggerDoc": "",
-    "x": 200,
-    "y": 620,
+    "x": 120,
+    "y": 820,
     "wires": [
       [
         "el-fn-status"
@@ -481,16 +470,16 @@
     "id": "el-fn-status",
     "type": "function",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "读取状态",
-    "func": "const secretFs = global.get('fs');\nlet TOKEN = '';\ntry { TOKEN = JSON.parse(secretFs.readFileSync('/data/secure/node_red_secrets.json','utf8')).chargingApiToken || ''; } catch (e) {}\nconst auth = String((msg.req && msg.req.headers && msg.req.headers.authorization) || '');\nconst supplied = auth.startsWith('Bearer ') ? auth.slice(7) : String((msg.req && msg.req.query && msg.req.query.token) || '');\nconst crypto = global.get('crypto');\nconst valid = TOKEN && supplied && crypto && Buffer.byteLength(TOKEN) === Buffer.byteLength(supplied) && crypto.timingSafeEqual(Buffer.from(TOKEN), Buffer.from(supplied));\nif (!valid) { msg.statusCode=403; msg.payload={error:'forbidden'}; msg.headers = { 'Access-Control-Allow-Origin': '*','Content-Type':'application/json','Cache-Control':'no-store'}; return msg; }\nconst fs = global.get('fs');\nconst dir = '/data/electric-log';\nconst out = { pending: null, session: null, last: null, count: 0 };\ntry { out.pending = JSON.parse(fs.readFileSync(dir + '/pending_swap.json', 'utf8')); } catch (e) {}\ntry { out.session = JSON.parse(fs.readFileSync(dir + '/charging_session.json', 'utf8')); } catch (e) {}\ntry {\n  const lines = fs.readFileSync(dir + '/records.jsonl', 'utf8').split('\\n').filter(Boolean);\n  out.count = lines.length;\n  if (lines.length) {\n    try { out.last = JSON.parse(lines[lines.length - 1]); } catch (e) {}\n  }\n} catch (e) {}\nconst tmpSoc = flow.get('curSoc', 'file');\nout.soc = tmpSoc != null && tmpSoc !== '' ? Number(tmpSoc) : null;\nout.mileage = flow.get('curMile', 'file') != null && flow.get('curMile', 'file') !== '' ? Number(flow.get('curMile', 'file')) : null;\n/* 续航估算：容量×SOC÷平均墙端电耗（由集成侧统一计算） */\nlet range = null;\nif (out.soc != null) {\n  try {\n    const fsx = global.get('fs');\n    const lines = fsx.readFileSync('/data/electric-log/records.jsonl', 'utf8').split('\\n').filter(Boolean);\n    let totalKwh = 0;\n    const mileSet = [];\n    lines.forEach(function (l) {\n      try {\n        const r = JSON.parse(l);\n        if (r.energyKwh != null) totalKwh += Number(r.energyKwh);\n        if (r.mileage != null) mileSet.push(Number(r.mileage));\n      } catch (e) {}\n    });\n    let totalKm = 0;\n    if (mileSet.length >= 2) totalKm = Math.max.apply(null, mileSet) - Math.min.apply(null, mileSet);\n    const wallWhKm = totalKm > 0 && totalKwh > 0 ? totalKwh * 1000 / totalKm : null;\n    if (wallWhKm) range = Math.round(1863 * out.soc / 100 / wallWhKm);\n  } catch (e) {}\n}\nout.range = range;\nmsg.payload = out;\nmsg.headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };\nreturn msg;",
+    "func": "const secretFs = global.get('fs');\nlet TOKEN = '';\ntry {\n    TOKEN =\n        JSON.parse(secretFs.readFileSync('/data/secure/node_red_secrets.json', 'utf8'))\n            .chargingApiToken || '';\n} catch (e) {}\nconst auth = String((msg.req && msg.req.headers && msg.req.headers.authorization) || '');\nconst supplied = auth.startsWith('Bearer ')\n    ? auth.slice(7)\n    : String((msg.req && msg.req.query && msg.req.query.token) || '');\nconst crypto = global.get('crypto');\nconst valid =\n    TOKEN &&\n    supplied &&\n    crypto &&\n    Buffer.byteLength(TOKEN) === Buffer.byteLength(supplied) &&\n    crypto.timingSafeEqual(Buffer.from(TOKEN), Buffer.from(supplied));\nif (!valid) {\n    msg.statusCode = 403;\n    msg.payload = { error: 'forbidden' };\n    msg.headers = {\n        'Access-Control-Allow-Origin': 'https://mx10085.github.io',\n        'Content-Type': 'application/json',\n        'Cache-Control': 'no-store',\n    };\n    return msg;\n}\nconst fs = global.get('fs');\nconst dir = '/data/electric-log';\nconst out = { pending: null, session: null, last: null, count: 0 };\ntry {\n    out.pending = JSON.parse(fs.readFileSync(dir + '/pending_swap.json', 'utf8'));\n} catch (e) {}\ntry {\n    out.session = JSON.parse(fs.readFileSync(dir + '/charging_session.json', 'utf8'));\n} catch (e) {}\ntry {\n    const lines = fs\n        .readFileSync(dir + '/records.jsonl', 'utf8')\n        .split('\\n')\n        .filter(Boolean);\n    out.count = lines.length;\n    if (lines.length) {\n        try {\n            out.last = JSON.parse(lines[lines.length - 1]);\n        } catch (e) {}\n    }\n} catch (e) {}\nconst tmpSoc = flow.get('curSoc', 'file');\nout.soc = tmpSoc != null && tmpSoc !== '' ? Number(tmpSoc) : null;\nout.mileage =\n    flow.get('curMile', 'file') != null && flow.get('curMile', 'file') !== ''\n        ? Number(flow.get('curMile', 'file'))\n        : null;\n/* 续航估算：容量×SOC÷平均墙端电耗（由集成侧统一计算） */\nlet range = null;\nif (out.soc != null) {\n    try {\n        const fsx = global.get('fs');\n        const lines = fsx\n            .readFileSync('/data/electric-log/records.jsonl', 'utf8')\n            .split('\\n')\n            .filter(Boolean);\n        let totalKwh = 0;\n        const mileSet = [];\n        lines.forEach(function (l) {\n            try {\n                const r = JSON.parse(l);\n                if (r.energyKwh != null) totalKwh += Number(r.energyKwh);\n                if (r.mileage != null) mileSet.push(Number(r.mileage));\n            } catch (e) {}\n        });\n        let totalKm = 0;\n        if (mileSet.length >= 2)\n            totalKm = Math.max.apply(null, mileSet) - Math.min.apply(null, mileSet);\n        const wallWhKm = totalKm > 0 && totalKwh > 0 ? (totalKwh * 1000) / totalKm : null;\n        if (wallWhKm) range = Math.round((1863 * out.soc) / 100 / wallWhKm);\n    } catch (e) {}\n}\nout.range = range;\nmsg.payload = out;\nmsg.headers = {\n    'Access-Control-Allow-Origin': 'https://mx10085.github.io',\n    'Content-Type': 'application/json',\n    'Cache-Control': 'no-store',\n};\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 320,
+    "x": 380,
     "y": 820,
     "wires": [
       [
@@ -502,17 +491,19 @@
     "id": "el-http-resp-status",
     "type": "http response",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "返回状态",
     "statusCode": "",
     "headers": {},
-    "x": 580,
-    "y": 620,
+    "x": 600,
+    "y": 820,
     "wires": []
   },
   {
     "id": "el-get-en-start",
     "type": "api-current-state",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "读充电前累计电量",
     "server": "99c664b867ad2e30",
     "version": 3,
@@ -546,8 +537,8 @@
     "for": 0,
     "forType": "num",
     "forUnits": "minutes",
-    "x": 530,
-    "y": 300,
+    "x": 570,
+    "y": 640,
     "wires": [
       [
         "el-fn-set-en-start"
@@ -558,6 +549,7 @@
     "id": "el-fn-set-en-start",
     "type": "function",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "保存充电前累计电量",
     "func": "const fs = global.get('fs');\nconst ENERGY_SCALE = 1; // 累计电量单位：kWh=1；若为 Wh 改 0.001\nconst val = Number(msg.payload);\nconst dir = '/data/electric-log';\nconst file = dir + '/charging_session.json';\nlet s = null;\ntry { s = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {}\nif (s && s.active) {\n  s.energy_start = isNaN(val) ? null : val * ENERGY_SCALE;\n  fs.writeFileSync(file, JSON.stringify(s));\n}\nreturn null;",
     "outputs": 1,
@@ -566,8 +558,8 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 710,
-    "y": 300,
+    "x": 820,
+    "y": 640,
     "wires": [
       []
     ]
@@ -576,7 +568,8 @@
     "id": "el-get-en-end",
     "type": "api-current-state",
     "z": "el-tab",
-    "name": "读充电后累计电量",
+    "g": "4d0a792b01d86f1e",
+    "name": "读充电后电量",
     "server": "99c664b867ad2e30",
     "version": 3,
     "outputs": 1,
@@ -590,7 +583,7 @@
       {
         "property": "payload",
         "propertyType": "msg",
-        "value": "",
+        "value": "string",
         "valueType": "entityState"
       },
       {
@@ -609,25 +602,37 @@
     "for": 0,
     "forType": "num",
     "forUnits": "minutes",
-    "x": 1050,
-    "y": 360,
+    "x": 1260,
+    "y": 680,
     "wires": [
       [
-        "el-fn-finalize"
+        "8c69ef52da47bfe9"
       ]
     ]
+  },
+  {
+    "id": "2d0d94af8f320a28",
+    "type": "comment",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
+    "name": "电耗记账自动记录",
+    "info": "",
+    "x": 130,
+    "y": 260,
+    "wires": []
   },
   {
     "id": "el-http-backup",
     "type": "http in",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "POST /api/backup",
     "url": "/api/backup",
     "method": "post",
     "upload": false,
     "swaggerDoc": "",
-    "x": 200,
-    "y": 700,
+    "x": 130,
+    "y": 860,
     "wires": [
       [
         "el-fn-backup"
@@ -638,17 +643,17 @@
     "id": "el-fn-backup",
     "type": "function",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "保存备份到NAS",
-    "func": "const secretFs = global.get('fs');\nlet TOKEN = '';\ntry { TOKEN = JSON.parse(secretFs.readFileSync('/data/secure/node_red_secrets.json','utf8')).chargingApiToken || ''; } catch (e) {}\nconst auth = String((msg.req && msg.req.headers && msg.req.headers.authorization) || '');\nconst supplied = auth.startsWith('Bearer ') ? auth.slice(7) : String((msg.req && msg.req.query && msg.req.query.token) || '');\nconst crypto = global.get('crypto');\nconst valid = TOKEN && supplied && crypto && Buffer.byteLength(TOKEN) === Buffer.byteLength(supplied) && crypto.timingSafeEqual(Buffer.from(TOKEN), Buffer.from(supplied));\nif (!valid) { msg.statusCode=403; msg.payload={error:'forbidden'}; msg.headers = { 'Access-Control-Allow-Origin': '*','Content-Type':'application/json','Cache-Control':'no-store'}; return msg; }\nconst fsx = global.get('fs');\nconst dir = '/data/electric-log';\ntry { fsx.mkdirSync(dir, { recursive: true }); } catch (e) {}\nconst body = typeof msg.payload === 'string' ? msg.payload : JSON.stringify(msg.payload);\nif (Buffer.byteLength(body, 'utf8') > 5 * 1024 * 1024) { msg.statusCode = 413; msg.payload = { error: 'payload too large' }; msg.headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }; return msg; }\nconst nowD = new Date();\nconst localD = new Date(nowD.getTime() - nowD.getTimezoneOffset() * 60000);\nconst date = localD.toISOString().slice(0, 10);\nconst file = 'app_backup_' + date + '.json';\nconst tmp = dir + '/.' + file + '.tmp';\nfsx.writeFileSync(tmp, body, { mode: 0o600 });\nfsx.renameSync(tmp, dir + '/' + file);\nmsg.payload = { ok: true, file: file };\nmsg.headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };\nreturn msg;",
+    "func": "const secretFs = global.get('fs');\nlet TOKEN = '';\ntry {\n    TOKEN =\n        JSON.parse(secretFs.readFileSync('/data/secure/node_red_secrets.json', 'utf8'))\n            .chargingApiToken || '';\n} catch (e) {}\nconst auth = String((msg.req && msg.req.headers && msg.req.headers.authorization) || '');\nconst supplied = auth.startsWith('Bearer ')\n    ? auth.slice(7)\n    : String((msg.req && msg.req.query && msg.req.query.token) || '');\nconst crypto = global.get('crypto');\nconst valid =\n    TOKEN &&\n    supplied &&\n    crypto &&\n    Buffer.byteLength(TOKEN) === Buffer.byteLength(supplied) &&\n    crypto.timingSafeEqual(Buffer.from(TOKEN), Buffer.from(supplied));\nif (!valid) {\n    msg.statusCode = 403;\n    msg.payload = { error: 'forbidden' };\n    msg.headers = {\n        'Access-Control-Allow-Origin': 'https://mx10085.github.io',\n        'Content-Type': 'application/json',\n        'Cache-Control': 'no-store',\n    };\n    return msg;\n}\nconst fsx = global.get('fs');\nconst dir = '/data/electric-log';\ntry {\n    fsx.mkdirSync(dir, { recursive: true });\n} catch (e) {}\nconst body = typeof msg.payload === 'string' ? msg.payload : JSON.stringify(msg.payload);\nif (Buffer.byteLength(body, 'utf8') > 5 * 1024 * 1024) {\n    msg.statusCode = 413;\n    msg.payload = { error: 'payload too large' };\n    msg.headers = {\n        'Access-Control-Allow-Origin': 'https://mx10085.github.io',\n        'Content-Type': 'application/json',\n        'Cache-Control': 'no-store',\n    };\n    return msg;\n}\nconst nowD = new Date();\nconst localD = new Date(nowD.getTime() - nowD.getTimezoneOffset() * 60000);\nconst date = localD.toISOString().slice(0, 10);\nconst file = 'app_backup_' + date + '.json';\nconst tmp = dir + '/.' + file + '.tmp';\nfsx.writeFileSync(tmp, body, { mode: 0o600 });\nfsx.renameSync(tmp, dir + '/' + file);\nmsg.payload = { ok: true, file: file };\nmsg.headers = {\n    'Access-Control-Allow-Origin': 'https://mx10085.github.io',\n    'Content-Type': 'application/json',\n    'Cache-Control': 'no-store',\n};\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 340,
-    "y": 880,
+    "x": 400,
+    "y": 860,
     "wires": [
       [
         "el-http-resp-backup"
@@ -659,19 +664,21 @@
     "id": "el-http-resp-backup",
     "type": "http response",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "返回备份结果",
     "statusCode": "",
     "headers": {},
-    "x": 580,
-    "y": 700,
+    "x": 620,
+    "y": 860,
     "wires": []
   },
   {
     "id": "el-notify-swap",
     "type": "api-call-service",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "通知-换电",
-    "server": "",
+    "server": "99c664b867ad2e30",
     "version": 7,
     "debugenabled": false,
     "action": "notify.persistent_notification",
@@ -687,8 +694,8 @@
     "outputProperties": [],
     "queue": "none",
     "blockInputOverrides": false,
-    "x": 900,
-    "y": 140,
+    "x": 960,
+    "y": 440,
     "wires": [
       []
     ]
@@ -697,8 +704,9 @@
     "id": "el-notify-start",
     "type": "api-call-service",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "通知-开始充电",
-    "server": "",
+    "server": "99c664b867ad2e30",
     "version": 7,
     "debugenabled": false,
     "action": "notify.persistent_notification",
@@ -714,8 +722,8 @@
     "outputProperties": [],
     "queue": "none",
     "blockInputOverrides": false,
-    "x": 900,
-    "y": 300,
+    "x": 560,
+    "y": 600,
     "wires": [
       []
     ]
@@ -724,6 +732,7 @@
     "id": "el-fn-notify-fin",
     "type": "function",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "通知内容",
     "func": "if (msg.payload && msg.payload.type === 'ignore') {\n  msg.payload = { title: '电耗记账', message: '本次充电仅 ' + msg.payload.kwh + ' kWh，疑似插座他用，已忽略' };\n} else if (msg.payload && msg.payload.energyKwh != null) {\n  msg.payload = { title: '电耗记账', message: '充电完成：' + msg.payload.energyKwh + ' kWh，费用 ' + msg.payload.cost + ' 元' };\n} else {\n  msg.payload = { title: '电耗记账', message: '充电完成' };\n}\nreturn msg;",
     "outputs": 1,
@@ -732,18 +741,21 @@
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 1100,
-    "y": 500,
+    "x": 1180,
+    "y": 780,
     "wires": [
-      "el-notify-fin"
+      [
+        "el-notify-fin"
+      ]
     ]
   },
   {
     "id": "el-notify-fin",
     "type": "api-call-service",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "通知-充电结果",
-    "server": "",
+    "server": "99c664b867ad2e30",
     "version": 7,
     "debugenabled": false,
     "action": "notify.persistent_notification",
@@ -759,87 +771,558 @@
     "outputProperties": [],
     "queue": "none",
     "blockInputOverrides": false,
-    "x": 1300,
-    "y": 500,
+    "x": 1340,
+    "y": 780,
     "wires": [
       []
     ]
   },
   {
     "id": "el-evt-mile-cache",
-    "type": "server-state-changed",
+    "type": "trigger-state",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "里程缓存",
-    "server": "",
-    "version": 6,
-    "outputs": 1,
+    "server": "99c664b867ad2e30",
+    "version": 5,
+    "inputs": 0,
+    "outputs": 2,
     "exposeAsEntityConfig": "",
     "entities": {
       "entity": [
-        "sensor.total_odometer"
+        "sensor.yi_lou_ru_hu_zeeho_ae6_zong_li_cheng"
       ],
       "substring": [],
       "regex": []
     },
-    "outputInitially": true,
+    "debugEnabled": false,
+    "constraints": [],
+    "customOutputs": [],
+    "outputInitially": false,
     "stateType": "str",
-    "ifState": "",
-    "ifStateType": "str",
-    "ifStateOperator": "is",
-    "outputOnlyOnStateChange": true,
-    "for": "0",
-    "forType": "num",
-    "forUnits": "minutes",
-    "ignorePrevStateNull": false,
-    "ignorePrevStateUnknown": false,
-    "ignorePrevStateUnavailable": false,
-    "ignoreCurrentStateUnknown": false,
-    "ignoreCurrentStateUnavailable": false,
-    "outputProperties": [
+    "enableInput": false,
+    "exposeToHomeAssistant": false,
+    "haConfig": [
       {
-        "property": "payload",
-        "propertyType": "msg",
-        "value": "",
-        "valueType": "entityState"
+        "property": "name",
+        "value": ""
       },
       {
-        "property": "data",
-        "propertyType": "msg",
-        "value": "",
-        "valueType": "eventData"
-      },
-      {
-        "property": "topic",
-        "propertyType": "msg",
-        "value": "",
-        "valueType": "triggerId"
+        "property": "icon",
+        "value": ""
       }
     ],
-    "x": 120,
-    "y": 900,
+    "x": 540,
+    "y": 520,
     "wires": [
       [
         "el-fn-mile-cache"
-      ]
+      ],
+      []
     ]
   },
   {
     "id": "el-fn-mile-cache",
     "type": "function",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "缓存里程",
-    "func": "const v = Number(msg.payload);\nif (!isNaN(v)) flow.set('curMile', v);\nnode.status({ text: '里程 ' + msg.payload + ' km', fill: 'grey' });\nreturn null;",
+    "func": "const v = Number(msg.payload);\nif (!isNaN(v)) flow.set('curMile', v, 'file');\nnode.status({ text: '里程 ' + msg.payload + ' 公里', fill: 'grey' });\nreturn null;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 300,
-    "y": 900,
+    "x": 780,
+    "y": 500,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "899d152ec9c73f4e",
+    "type": "link in",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
+    "name": "入·充电记录·生成",
+    "links": [
+      "8c69ef52da47bfe9"
+    ],
+    "x": 905,
+    "y": 780,
     "wires": [
       [
-        ""
+        "el-fn-finalize"
+      ]
+    ]
+  },
+  {
+    "id": "8c69ef52da47bfe9",
+    "type": "link out",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
+    "name": "出·充电记录·后电量",
+    "mode": "link",
+    "links": [
+      "899d152ec9c73f4e"
+    ],
+    "x": 1405,
+    "y": 660,
+    "wires": []
+  },
+  {
+    "id": "shimge-poll",
+    "type": "inject",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "轮询触发 (5秒，失败退避)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "5",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 200,
+    "y": 1400,
+    "wires": [
+      [
+        "shimge-request-gate"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-parse",
+    "type": "function",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "解析属性(取最新)",
+    "func": "const payload = msg.payload;\nconst arr = payload && Array.isArray(payload.result) ? payload.result : [];\nconst seen = {};\nfor (const it of arr) {\n    if (it && it.property && !(it.property in seen)) seen[it.property] = it;\n}\nconst ENUM = new Set([\n    'run_state',\n    'work_mode',\n    'power_button',\n    'leakage_warn_button',\n    'reset_button',\n    'unwater_sw',\n    'UnbindFlag',\n    'error_code',\n    'deviceModel',\n]);\nconst TXT = new Set(['run_state', 'work_mode', 'error_code']);\nconst out = {};\nfor (const [k, it] of Object.entries(seen)) {\n    if (k === 'location' && it.value && typeof it.value === 'object') {\n        out[k] = (it.value.lat ?? '') + ',' + (it.value.lng ?? '');\n    } else if (ENUM.has(k)) {\n        out[k] = it.value;\n        if (TXT.has(k)) out[k + '_txt'] = it.formatValue;\n    } else {\n        out[k] = typeof it.value === 'number' ? it.value : it.value;\n    }\n}\nout._ts = new Date().toISOString();\nout._ver = 'v4';\nif (arr.length === 0) {\n    out._dbg = JSON.stringify({\n        t: typeof payload,\n        keys: payload && typeof payload === 'object' ? Object.keys(payload) : [],\n        len: arr.length,\n        raw:\n            typeof payload === 'string'\n                ? payload.slice(0, 200)\n                : JSON.stringify(payload).slice(0, 200),\n    });\n}\nif (arr.length === 0) {\n    node.status({ fill: 'yellow', shape: 'ring', text: '响应无有效属性' });\n    return null;\n}\nmsg.payload = out;\nflow.set('shimgeLastOk', Date.now());\nflow.set('shimgeFailures', 0);\nflow.set('shimgeBackoffUntil', 0);\nnode.status({ fill: 'green', shape: 'dot', text: '属性正常' });\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 790,
+    "y": 1400,
+    "wires": [
+      [
+        "shimge-mqtt-state",
+        "shimge-debug"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-mqtt-state",
+    "type": "mqtt out",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "发布状态 JSON",
+    "topic": "homeassistant/nodered/shimge/state",
+    "qos": "0",
+    "retain": "false",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "22b93c622b5df242",
+    "x": 1030,
+    "y": 1400,
+    "wires": []
+  },
+  {
+    "id": "shimge-debug",
+    "type": "debug",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "属性(调试)",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1030,
+    "y": 1460,
+    "wires": []
+  },
+  {
+    "id": "shimge-health-trigger",
+    "type": "inject",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "健康检查 (30秒)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "30",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 5,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 170,
+    "y": 1460,
+    "wires": [
+      [
+        "shimge-health-check"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-health-check",
+    "type": "function",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "在线检测",
+    "func": "\nconst last = flow.get('shimgeLastOk') || 0;\nconst ok = (Date.now() - last) < 150000;\nmsg.payload = ok ? 'online' : 'offline';\nreturn msg;\n",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 1460,
+    "wires": [
+      [
+        "shimge-mqtt-status"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-mqtt-status",
+    "type": "mqtt out",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "发布在线状态",
+    "topic": "homeassistant/nodered/shimge/status",
+    "qos": "0",
+    "retain": "true",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "22b93c622b5df242",
+    "x": 560,
+    "y": 1460,
+    "wires": []
+  },
+  {
+    "id": "shimge-disc-trigger",
+    "type": "inject",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "启动/重载时发布实体",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "60",
+    "topic": "",
+    "payload": "{}",
+    "payloadType": "json",
+    "x": 880,
+    "y": 1560,
+    "wires": [
+      [
+        "shimge-disc-gen"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-mqtt-disc",
+    "type": "mqtt out",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "发布 Discovery",
+    "topic": "",
+    "qos": "0",
+    "retain": "true",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "22b93c622b5df242",
+    "x": 1340,
+    "y": 1560,
+    "wires": []
+  },
+  {
+    "id": "shimge-cmd-in",
+    "type": "mqtt in",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "监听控制指令",
+    "topic": "homeassistant/nodered/shimge/cmd/#",
+    "qos": "1",
+    "datatype": "auto-detect",
+    "broker": "22b93c622b5df242",
+    "inputs": 0,
+    "x": 710,
+    "y": 1620,
+    "wires": [
+      [
+        "shimge-cmd-build"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-cmd-build",
+    "type": "function",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "构造 WRITE_PROPERTY",
+    "func": "\nconst prop = String(msg.topic).split('/').pop();\nlet val = msg.payload;\nif (prop === 'work_mode') {\n  val = (val === '性能模式') ? '0001' : '0000';\n}\nconst payload = {\n  messageType: 'WRITE_PROPERTY',\n  properties: {},\n  messageId: String(1000 + Math.floor(Math.random() * 9000)),\n  headers: { async: false }\n};\npayload.properties[prop] = String(val);\nmsg.payload = JSON.stringify(payload);\nmsg.url = 'https://hz.shimge.com/jetlinks/device/instance/SH_02_08D1F9E28500/message';\nreturn msg;\n",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 930,
+    "y": 1620,
+    "wires": [
+      [
+        "1692357623028052"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-cmd-debug",
+    "type": "debug",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "控制结果",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1340,
+    "y": 1620,
+    "wires": []
+  },
+  {
+    "id": "72c1e824402440c6",
+    "type": "http request",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "GET 设备属性",
+    "method": "GET",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "https://hz.shimge.com/jetlinks/device/instance/SH_02_08D1F9E28500/properties",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [
+      {
+        "keyType": "other",
+        "keyValue": "X-Access-Token",
+        "valueType": "other",
+        "valueValue": "fd1842046cdedebdf08c9857cfc13902"
+      }
+    ],
+    "x": 600,
+    "y": 1400,
+    "wires": [
+      [
+        "shimge-parse"
+      ]
+    ]
+  },
+  {
+    "id": "1692357623028052",
+    "type": "http request",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "POST 控制命令",
+    "method": "POST",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "https://hz.shimge.com/jetlinks/device/instance/SH_02_08D1F9E28500/message",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": true,
+    "headers": [
+      {
+        "keyType": "other",
+        "keyValue": "X-Access-Token",
+        "valueType": "other",
+        "valueValue": "fd1842046cdedebdf08c9857cfc13902"
+      },
+      {
+        "keyType": "other",
+        "keyValue": "content-type",
+        "valueType": "other",
+        "valueValue": "application/json"
+      }
+    ],
+    "x": 1160,
+    "y": 1620,
+    "wires": [
+      [
+        "shimge-cmd-debug"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-online-trigger",
+    "type": "inject",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "在线检测触发 (30秒)",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "30",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 2,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 660,
+    "y": 1680,
+    "wires": [
+      [
+        "shimge-online-get"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-online-get",
+    "type": "http request",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "GET 设备在线状态",
+    "method": "GET",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "https://hz.shimge.com/jetlinks/device/instance/SH_02_08D1F9E28500",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": true,
+    "headers": [
+      {
+        "keyType": "other",
+        "keyValue": "X-Access-Token",
+        "valueType": "other",
+        "valueValue": "fd1842046cdedebdf08c9857cfc13902"
+      }
+    ],
+    "x": 890,
+    "y": 1680,
+    "wires": [
+      [
+        "shimge-online-check"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-online-check",
+    "type": "function",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "在线状态检测+掉线记录",
+    "func": "\nconst st = msg.payload && msg.payload.result && msg.payload.result.state;\nif (!st) { return null; }\nflow.set('shimgeFailures', 0);\nflow.set('shimgeBackoffUntil', 0);\nconst online = st.value === 'online';\nconst prev = flow.get('shimgePumpOnline', 'file');\nlet changed = (prev !== null && prev !== undefined && prev !== online);\nlet dur = 0;\nif (!online) {\n  const t0 = flow.get('shimgeOfflineStart', 'file');\n  if (!t0) flow.set('shimgeOfflineStart', Date.now(), 'file');\n  else dur = Math.round((Date.now() - t0) / 1000);\n} else {\n  const t0 = flow.get('shimgeOfflineStart', 'file');\n  if (t0) {\n    dur = Math.round((Date.now() - t0) / 1000);\n    flow.set('shimgeOfflineDuration', dur, 'file');\n    flow.set('shimgeOfflineStart', null, 'file');\n  }\n}\nflow.set('shimgePumpOnline', online);\nif (changed || prev === null || prev === undefined) flow.set('shimgePumpOnline', online, 'file');\nmsg.payload = online ? 'online' : 'offline';\nif (changed) {\n  const ts = new Date().toISOString().replace('T', ' ').slice(0, 19);\n  if (online) {\n    node.status({ text: '恢复在线，离线 ' + dur + ' 秒', fill: 'green' });\n    console.log('[shimge] 泵恢复在线 @' + ts + ' (离线' + dur + '秒)');\n  } else {\n    node.status({ text: '泵离线 @' + ts, fill: 'red' });\n    console.log('[shimge] 泵离线! @' + ts);\n  }\n}\nmsg.duration = dur;\nreturn msg;\n",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1110,
+    "y": 1680,
+    "wires": [
+      [
+        "shimge-online-mqtt"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-online-mqtt",
+    "type": "mqtt out",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "发布泵在线状态",
+    "topic": "homeassistant/nodered/shimge/pump_online",
+    "qos": "0",
+    "retain": "true",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "22b93c622b5df242",
+    "x": 1340,
+    "y": 1680,
+    "wires": []
+  },
+  {
+    "id": "shimge-disc-gen",
+    "type": "function",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "生成 Discovery 配置",
+    "func": "const base = 'homeassistant/nodered/shimge';\nconst st = base + '/state';\nconst cmd = base + '/cmd';\nconst device = {\n    identifiers: ['shimge_pump_08d1f9'],\n    name: '新界增压泵',\n    manufacturer: '新界 Shimge',\n    model: '电商款智能增压泵 (SHIMGE-20TS20-13P2)',\n    sw_version: 'v1',\n};\nconst msgs = [];\nfunction add(comp, oid, cfg) {\n    msgs.push({\n        topic: 'homeassistant/' + comp + '/' + oid + '/config',\n        payload: JSON.stringify(Object.assign({ unique_id: 'shimge_' + oid, device: device }, cfg)),\n    });\n}\nfunction vt(expr) {\n    return { value_template: '{{ ' + expr + ' | default(\"\") }}' };\n}\n// --- 数值传感器 ---\nconst sensors = [\n    ['real_pressure', '实时压力', 'm', 'mdi:gauge'],\n    ['target_pressure', '目标压力', 'm', 'mdi:gauge'],\n    ['real_flow', '实时流量', 'L/min', 'mdi:water-pump'],\n    ['real_power', '实时功率', 'W', 'mdi:lightning-bolt'],\n    ['real_speed', '实时转速', 'r/min', 'mdi:rotate-right'],\n    ['input_voltage', '输入电压', 'V', 'mdi:power-plug'],\n    ['IPM_temp', 'IPM温度', '°C', 'mdi:thermometer'],\n    ['water_sensor_temp', '水温', '°C', 'mdi:thermometer-water'],\n    ['water_consumption', '用水量', 't', 'mdi:water'],\n    ['min_halt_press', '最小停机压力', 'm', 'mdi:gauge'],\n    ['start_flow', '启动流量', 'L/min', 'mdi:water'],\n    ['stop_flow', '停止流量', 'L/min', 'mdi:water'],\n    ['sleep_time', '休眠时间', 'min', 'mdi:sleep'],\n    ['sleep_percent', '休眠百分比', '%', 'mdi:sleep'],\n    ['startup_time', '启动用时', 's', 'mdi:timer'],\n    ['update_Frequent', '上报周期', 's', 'mdi:update'],\n    ['unwater_power', '缺水功率', '%', 'mdi:water-off'],\n    ['downrpm_value', '降速值', 'r/min', 'mdi:speedometer'],\n    ['downrpm_presszone', '降速压力区', 'm', 'mdi:gauge'],\n];\nfor (const [id, nm, unit, icon] of sensors) {\n    add('sensor', id, {\n        name: nm,\n        state_topic: st,\n        unit_of_measurement: unit,\n        icon: icon,\n        state_class: 'measurement',\n        ...vt('value_json.' + id),\n    });\n}\n// --- 文本/诊断 ---\nadd('sensor', 'mcuSoftVersion', {\n    name: 'MCU固件版本',\n    state_topic: st,\n    icon: 'mdi:chip',\n    entity_category: 'diagnostic',\n    ...vt('value_json.mcuSoftVersion'),\n});\nadd('sensor', 'deviceModel', {\n    name: '设备型号',\n    state_topic: st,\n    icon: 'mdi:information-outline',\n    entity_category: 'diagnostic',\n    ...vt('value_json.deviceModel'),\n});\nadd('sensor', 'error_code', {\n    name: '故障代码',\n    state_topic: st,\n    icon: 'mdi:alert-circle',\n    entity_category: 'diagnostic',\n    ...vt('value_json.error_code_txt'),\n});\nadd('sensor', 'location', {\n    name: '设备位置',\n    state_topic: st,\n    icon: 'mdi:map-marker',\n    entity_category: 'diagnostic',\n    ...vt('value_json.location'),\n});\n// --- 运行状态 binary_sensor ---\nadd('binary_sensor', 'run_state', {\n    name: '运行状态',\n    state_topic: st,\n    device_class: 'running',\n    payload_on: '0001',\n    payload_off: '0000',\n    ...vt('value_json.run_state'),\n});\n// --- 泵在线 binary_sensor ---\nadd('binary_sensor', 'pump_online', {\n    name: '泵在线',\n    state_topic: base + '/pump_online',\n    device_class: 'connectivity',\n    payload_on: 'online',\n    payload_off: 'offline',\n});\n// --- 开关 ---\nfor (const [id, nm, icon] of [\n    ['power_button', '电源开关', 'mdi:power'],\n    ['leakage_warn_button', '漏水提醒', 'mdi:water-alert'],\n    ['unwater_sw', '缺水保护', 'mdi:water-off'],\n]) {\n    add('switch', id, {\n        name: nm,\n        state_topic: st,\n        command_topic: cmd + '/' + id,\n        payload_on: '0001',\n        payload_off: '0000',\n        state_on: '0001',\n        state_off: '0000',\n        icon: icon,\n        ...vt('value_json.' + id),\n    });\n}\n// --- 工作模式 select ---\nadd('select', 'work_mode', {\n    name: '工作模式',\n    state_topic: st,\n    command_topic: cmd + '/work_mode',\n    options: ['恒压模式', '性能模式'],\n    icon: 'mdi:set-center',\n    ...vt('value_json.work_mode_txt'),\n});\n// --- 压力 number ---\nadd('number', 'target_pressure', {\n    name: '目标压力',\n    state_topic: st,\n    command_topic: cmd + '/target_pressure',\n    min: 5,\n    max: 40,\n    step: 0.5,\n    unit_of_measurement: 'm',\n    mode: 'slider',\n    icon: 'mdi:gauge',\n    ...vt('value_json.target_pressure'),\n});\nadd('number', 'min_halt_press', {\n    name: '最小停机压力',\n    state_topic: st,\n    command_topic: cmd + '/min_halt_press',\n    min: 1,\n    max: 20,\n    step: 0.5,\n    unit_of_measurement: 'm',\n    mode: 'slider',\n    icon: 'mdi:gauge',\n    ...vt('value_json.min_halt_press'),\n});\nfor (const m of msgs) node.send(m);",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1120,
+    "y": 1560,
+    "wires": [
+      [
+        "shimge-mqtt-disc"
       ]
     ]
   },
@@ -847,6 +1330,7 @@
     "id": "el-inject-poll",
     "type": "inject",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "每5分钟刷新电量/里程",
     "props": [
       {
@@ -860,12 +1344,12 @@
     "repeat": "300",
     "crontab": "",
     "once": true,
-    "onceDelay": 5,
+    "onceDelay": 30,
     "topic": "poll",
     "payload": "",
     "payloadType": "date",
-    "x": 80,
-    "y": 980,
+    "x": 170,
+    "y": 460,
     "wires": [
       [
         "el-get-soc-poll",
@@ -877,14 +1361,15 @@
     "id": "el-get-soc-poll",
     "type": "api-current-state",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "轮询读电量",
-    "server": "",
+    "server": "99c664b867ad2e30",
     "version": 3,
     "outputs": 1,
     "halt_if": "",
     "halt_if_type": "str",
     "halt_if_compare": "is",
-    "entity_id": "sensor.battery_level",
+    "entity_id": "sensor.zeeho_ae6_dian_liang",
     "state_type": "str",
     "blockInputOverrides": false,
     "outputProperties": [
@@ -910,8 +1395,8 @@
     "for": 0,
     "forType": "num",
     "forUnits": "minutes",
-    "x": 240,
-    "y": 960,
+    "x": 550,
+    "y": 440,
     "wires": [
       [
         "el-fn-jump"
@@ -922,14 +1407,15 @@
     "id": "el-get-mile-poll",
     "type": "api-current-state",
     "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
     "name": "轮询读里程",
-    "server": "",
+    "server": "99c664b867ad2e30",
     "version": 3,
     "outputs": 1,
     "halt_if": "",
     "halt_if_type": "str",
     "halt_if_compare": "is",
-    "entity_id": "sensor.total_odometer",
+    "entity_id": "sensor.yi_lou_ru_hu_zeeho_ae6_zong_li_cheng",
     "state_type": "str",
     "blockInputOverrides": false,
     "outputProperties": [
@@ -955,8 +1441,8 @@
     "for": 0,
     "forType": "num",
     "forUnits": "minutes",
-    "x": 240,
-    "y": 1000,
+    "x": 550,
+    "y": 480,
     "wires": [
       [
         "el-fn-mile-cache"
@@ -964,17 +1450,281 @@
     ]
   },
   {
+    "id": "2973f7ba4dbcc30f",
+    "type": "inject",
+    "z": "el-tab",
+    "g": "8f3fd2523760bfe6",
+    "name": "",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "300",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 840,
+    "y": 160,
+    "wires": [
+      [
+        "1a33f49d26c1afe3"
+      ]
+    ]
+  },
+  {
+    "id": "1a33f49d26c1afe3",
+    "type": "api-current-state",
+    "z": "el-tab",
+    "g": "8f3fd2523760bfe6",
+    "name": "arch状态",
+    "server": "99c664b867ad2e30",
+    "version": 3,
+    "outputs": 2,
+    "halt_if": "off",
+    "halt_if_type": "str",
+    "halt_if_compare": "is",
+    "entity_id": "binary_sensor.archlinux",
+    "state_type": "str",
+    "blockInputOverrides": true,
+    "outputProperties": [
+      {
+        "property": "payload",
+        "propertyType": "msg",
+        "value": "string",
+        "valueType": "entityState"
+      },
+      {
+        "property": "data",
+        "propertyType": "msg",
+        "value": "",
+        "valueType": "entity"
+      }
+    ],
+    "for": "1",
+    "forType": "num",
+    "forUnits": "minutes",
+    "override_topic": false,
+    "state_location": "payload",
+    "override_payload": "msg",
+    "entity_location": "data",
+    "override_data": "msg",
+    "x": 1060,
+    "y": 160,
+    "wires": [
+      [
+        "11bab401bedc212a"
+      ],
+      []
+    ]
+  },
+  {
+    "id": "11bab401bedc212a",
+    "type": "api-call-service",
+    "z": "el-tab",
+    "g": "8f3fd2523760bfe6",
+    "name": "archlinux发布locked",
+    "server": "99c664b867ad2e30",
+    "version": 7,
+    "debugenabled": false,
+    "action": "mqtt.publish",
+    "floorId": [],
+    "areaId": [],
+    "deviceId": [],
+    "entityId": [],
+    "labelId": [],
+    "data": "{\"topic\":\"homeassistant/pc/archlinux/lock_status\",\"payload\":\"locked\",\"retain\":true}",
+    "dataType": "json",
+    "mergeContext": "",
+    "mustacheAltTags": false,
+    "outputProperties": [],
+    "queue": "none",
+    "blockInputOverrides": true,
+    "domain": "lock",
+    "service": "lock",
+    "x": 1320,
+    "y": 160,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "d4cda1a0bdea20b3",
+    "type": "comment",
+    "z": "el-tab",
+    "g": "8f3fd2523760bfe6",
+    "name": "ArchLinux 锁屏状态",
+    "info": "",
+    "x": 130,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "shimge-request-gate",
+    "type": "function",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "云端请求退避门",
+    "func": "const until = Number(flow.get('shimgeBackoffUntil') || 0);\nconst now = Date.now();\nif (now < until) {\n  node.status({fill:'yellow', shape:'ring', text:'退避 ' + Math.ceil((until-now)/1000) + ' 秒'});\n  return null;\n}\nnode.status({});\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 420,
+    "y": 1400,
+    "wires": [
+      [
+        "72c1e824402440c6"
+      ]
+    ]
+  },
+  {
+    "id": "charge-meter-catch",
+    "type": "catch",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
+    "name": "结束电量读取兜底",
+    "scope": [
+      "el-get-en-end"
+    ],
+    "uncaught": false,
+    "x": 1050,
+    "y": 640,
+    "wires": [
+      [
+        "charge-meter-fallback"
+      ]
+    ]
+  },
+  {
+    "id": "charge-meter-fallback",
+    "type": "function",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
+    "name": "改用功率积分电量",
+    "func": "node.warn('Final energy meter query failed; using integrated session energy');\nconst fs = global.get('fs');\ntry {\n    msg.charge = JSON.parse(fs.readFileSync('/data/electric-log/charging_session.json', 'utf8'));\n} catch (e) {}\nmsg.payload = null;\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1250,
+    "y": 640,
+    "wires": [
+      [
+        "8c69ef52da47bfe9"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-http-catch",
+    "type": "catch",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "云端请求错误捕获",
+    "scope": [
+      "72c1e824402440c6",
+      "shimge-online-get"
+    ],
+    "uncaught": false,
+    "x": 150,
+    "y": 1340,
+    "wires": [
+      [
+        "shimge-http-failure"
+      ]
+    ]
+  },
+  {
+    "id": "shimge-http-failure",
+    "type": "function",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "指数退避",
+    "func": "let failures = Number(flow.get('shimgeFailures') || 0) + 1;\nconst delay = Math.min(300000, 5000 * Math.pow(2, Math.min(failures - 1, 6)));\nflow.set('shimgeFailures', failures);\nflow.set('shimgeBackoffUntil', Date.now() + delay);\nnode.status({fill:'red', shape:'ring', text:'失败 ' + failures + ' 次，退避 ' + Math.round(delay/1000) + ' 秒'});\nreturn null;",
+    "outputs": 1,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 340,
+    "y": 1340,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "el-http-options",
+    "type": "http in",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
+    "name": "OPTIONS /api/:endpoint",
+    "url": "/api/:endpoint",
+    "method": "options",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 1000,
+    "wires": [
+      [
+        "el-fn-options"
+      ]
+    ]
+  },
+  {
+    "id": "el-fn-options",
+    "type": "function",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
+    "name": "返回跨域预检",
+    "func": "msg.statusCode = 204;\nmsg.payload = '';\nmsg.headers = {\n    'Access-Control-Allow-Origin': '*',\n    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',\n    'Access-Control-Allow-Headers': 'Authorization,Content-Type',\n    'Access-Control-Max-Age': '86400',\n    'Cache-Control': 'no-store',\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 1000,
+    "wires": [
+      [
+        "el-http-resp-options"
+      ]
+    ]
+  },
+  {
+    "id": "el-http-resp-options",
+    "type": "http response",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
+    "name": "返回预检",
+    "statusCode": "",
+    "headers": {},
+    "x": 600,
+    "y": 1000,
+    "wires": []
+  },
+  {
     "id": "el-http-backups",
     "type": "http in",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "GET /api/backups",
     "url": "/api/backups",
     "method": "get",
     "upload": false,
     "swaggerDoc": "",
     "x": 130,
-    "y": 1000,
+    "y": 1180,
     "wires": [
       [
         "el-fn-list-backups"
@@ -985,17 +1735,17 @@
     "id": "el-fn-list-backups",
     "type": "function",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "列出NAS备份",
-    "func": "const secretFs=global.get('fs');let TOKEN='';try{TOKEN=JSON.parse(secretFs.readFileSync('/data/secure/node_red_secrets.json','utf8')).chargingApiToken||'';}catch(e){}const auth=String((msg.req&&msg.req.headers&&msg.req.headers.authorization)||''),supplied=auth.startsWith('Bearer ')?auth.slice(7):String((msg.req&&msg.req.query&&msg.req.query.token)||''),crypto=global.get('crypto'),valid=TOKEN&&supplied&&crypto&&Buffer.byteLength(TOKEN)===Buffer.byteLength(supplied)&&crypto.timingSafeEqual(Buffer.from(TOKEN),Buffer.from(supplied)),headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/json','Cache-Control':'no-store'};if(!valid){msg.statusCode=403;msg.payload={error:'forbidden'};msg.headers=headers;return msg;}const fsx=global.get('fs'),dir='/data/electric-log';let backups=[];try{backups=fsx.readdirSync(dir).filter(f=>/^app_backup_\\d{4}-\\d{2}-\\d{2}\\.json$/.test(f)).map(f=>{const st=fsx.statSync(dir+'/'+f);return{file:f,date:f.slice(11,21),size:st.size,mtime:st.mtime.toISOString()};}).sort((a,b)=>b.file.localeCompare(a.file));}catch(e){}msg.payload={backups:backups};msg.headers=headers;return msg;",
+    "func": "const secretFs = global.get('fs');\nlet TOKEN = '';\ntry {\n    TOKEN =\n        JSON.parse(secretFs.readFileSync('/data/secure/node_red_secrets.json', 'utf8'))\n            .chargingApiToken || '';\n} catch (e) {}\nconst auth = String((msg.req && msg.req.headers && msg.req.headers.authorization) || ''),\n    supplied = auth.startsWith('Bearer ')\n        ? auth.slice(7)\n        : String((msg.req && msg.req.query && msg.req.query.token) || ''),\n    crypto = global.get('crypto'),\n    valid =\n        TOKEN &&\n        supplied &&\n        crypto &&\n        Buffer.byteLength(TOKEN) === Buffer.byteLength(supplied) &&\n        crypto.timingSafeEqual(Buffer.from(TOKEN), Buffer.from(supplied)),\n    headers = {\n        'Access-Control-Allow-Origin': 'https://mx10085.github.io',\n        'Content-Type': 'application/json',\n        'Cache-Control': 'no-store',\n    };\nif (!valid) {\n    msg.statusCode = 403;\n    msg.payload = { error: 'forbidden' };\n    msg.headers = headers;\n    return msg;\n}\nconst fsx = global.get('fs'),\n    dir = '/data/electric-log';\nlet backups = [];\ntry {\n    backups = fsx\n        .readdirSync(dir)\n        .filter((f) => /^app_backup_\\d{4}-\\d{2}-\\d{2}\\.json$/.test(f))\n        .map((f) => {\n            const st = fsx.statSync(dir + '/' + f);\n            return { file: f, date: f.slice(11, 21), size: st.size, mtime: st.mtime.toISOString() };\n        })\n        .sort((a, b) => b.file.localeCompare(a.file));\n} catch (e) {}\nmsg.payload = { backups: backups };\nmsg.headers = headers;\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 340,
-    "y": 1000,
+    "x": 400,
+    "y": 1180,
     "wires": [
       [
         "el-http-resp-backups"
@@ -1006,26 +1756,26 @@
     "id": "el-http-resp-backups",
     "type": "http response",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "返回备份列表",
     "statusCode": "",
     "headers": {},
-    "x": 570,
-    "y": 1000,
+    "x": 620,
+    "y": 1180,
     "wires": []
   },
   {
     "id": "el-http-backup-get",
     "type": "http in",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "GET /api/backup",
     "url": "/api/backup",
     "method": "get",
     "upload": false,
     "swaggerDoc": "",
-    "x": 130,
-    "y": 1060,
+    "x": 120,
+    "y": 1140,
     "wires": [
       [
         "el-fn-get-backup"
@@ -1036,17 +1786,17 @@
     "id": "el-fn-get-backup",
     "type": "function",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "读取NAS备份",
-    "func": "const secretFs=global.get('fs');let TOKEN='';try{TOKEN=JSON.parse(secretFs.readFileSync('/data/secure/node_red_secrets.json','utf8')).chargingApiToken||'';}catch(e){}const auth=String((msg.req&&msg.req.headers&&msg.req.headers.authorization)||''),supplied=auth.startsWith('Bearer ')?auth.slice(7):String((msg.req&&msg.req.query&&msg.req.query.token)||''),crypto=global.get('crypto'),valid=TOKEN&&supplied&&crypto&&Buffer.byteLength(TOKEN)===Buffer.byteLength(supplied)&&crypto.timingSafeEqual(Buffer.from(TOKEN),Buffer.from(supplied)),headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/json','Cache-Control':'no-store'};if(!valid){msg.statusCode=403;msg.payload={error:'forbidden'};msg.headers=headers;return msg;}const fsx=global.get('fs'),dir='/data/electric-log',file=String((msg.req&&msg.req.query&&msg.req.query.file)||'');if(!/^app_backup_\\d{4}-\\d{2}-\\d{2}\\.json$/.test(file)){msg.statusCode=400;msg.payload={error:'invalid file'};msg.headers=headers;return msg;}try{const raw=fsx.readFileSync(dir+'/'+file,'utf8');if(Buffer.byteLength(raw,'utf8')>5*1024*1024)throw new Error('too large');msg.payload=JSON.parse(raw);msg.headers=headers;return msg;}catch(e){msg.statusCode=404;msg.payload={error:'backup not found'};msg.headers=headers;return msg;}",
+    "func": "const secretFs = global.get('fs');\nlet TOKEN = '';\ntry {\n    TOKEN =\n        JSON.parse(secretFs.readFileSync('/data/secure/node_red_secrets.json', 'utf8'))\n            .chargingApiToken || '';\n} catch (e) {}\nconst auth = String((msg.req && msg.req.headers && msg.req.headers.authorization) || ''),\n    supplied = auth.startsWith('Bearer ')\n        ? auth.slice(7)\n        : String((msg.req && msg.req.query && msg.req.query.token) || ''),\n    crypto = global.get('crypto'),\n    valid =\n        TOKEN &&\n        supplied &&\n        crypto &&\n        Buffer.byteLength(TOKEN) === Buffer.byteLength(supplied) &&\n        crypto.timingSafeEqual(Buffer.from(TOKEN), Buffer.from(supplied)),\n    headers = {\n        'Access-Control-Allow-Origin': 'https://mx10085.github.io',\n        'Content-Type': 'application/json',\n        'Cache-Control': 'no-store',\n    };\nif (!valid) {\n    msg.statusCode = 403;\n    msg.payload = { error: 'forbidden' };\n    msg.headers = headers;\n    return msg;\n}\nconst fsx = global.get('fs'),\n    dir = '/data/electric-log',\n    file = String((msg.req && msg.req.query && msg.req.query.file) || '');\nif (!/^app_backup_\\d{4}-\\d{2}-\\d{2}\\.json$/.test(file)) {\n    msg.statusCode = 400;\n    msg.payload = { error: 'invalid file' };\n    msg.headers = headers;\n    return msg;\n}\ntry {\n    const raw = fsx.readFileSync(dir + '/' + file, 'utf8');\n    if (Buffer.byteLength(raw, 'utf8') > 5 * 1024 * 1024) throw new Error('too large');\n    msg.payload = JSON.parse(raw);\n    msg.headers = headers;\n    return msg;\n} catch (e) {\n    msg.statusCode = 404;\n    msg.payload = { error: 'backup not found' };\n    msg.headers = headers;\n    return msg;\n}",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
     "finalize": "",
     "libs": [],
-    "x": 340,
-    "y": 1060,
+    "x": 400,
+    "y": 1140,
     "wires": [
       [
         "el-http-resp-backup-get"
@@ -1057,12 +1807,95 @@
     "id": "el-http-resp-backup-get",
     "type": "http response",
     "z": "el-tab",
-    "g": "c0158c2515008b07",
+    "g": "4d0a792b01d86f1e",
     "name": "返回备份内容",
     "statusCode": "",
     "headers": {},
-    "x": 570,
-    "y": 1060,
+    "x": 620,
+    "y": 1140,
+    "wires": []
+  },
+  {
+    "id": "el-http-options-records",
+    "type": "http in",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
+    "name": "OPTIONS /api/records",
+    "url": "/api/records",
+    "method": "options",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 140,
+    "y": 960,
+    "wires": [
+      [
+        "el-fn-options"
+      ]
+    ]
+  },
+  {
+    "id": "el-http-options-status",
+    "type": "http in",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
+    "name": "OPTIONS /api/status",
+    "url": "/api/status",
+    "method": "options",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 140,
+    "y": 920,
+    "wires": [
+      [
+        "el-fn-options"
+      ]
+    ]
+  },
+  {
+    "id": "el-http-options-backup",
+    "type": "http in",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
+    "name": "OPTIONS /api/backup",
+    "url": "/api/backup",
+    "method": "options",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 140,
+    "y": 1040,
+    "wires": [
+      [
+        "el-fn-options"
+      ]
+    ]
+  },
+  {
+    "id": "el-http-options-backups",
+    "type": "http in",
+    "z": "el-tab",
+    "g": "4d0a792b01d86f1e",
+    "name": "OPTIONS /api/backups",
+    "url": "/api/backups",
+    "method": "options",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 140,
+    "y": 1080,
+    "wires": [
+      [
+        "el-fn-options"
+      ]
+    ]
+  },
+  {
+    "id": "66f721789b45c24f",
+    "type": "comment",
+    "z": "el-tab",
+    "g": "63af4eb8a4e3dd10",
+    "name": "新界增压泵",
+    "info": "",
+    "x": 100,
+    "y": 1280,
     "wires": []
   }
 ]
